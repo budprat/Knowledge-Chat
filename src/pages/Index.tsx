@@ -16,8 +16,9 @@ interface Message {
 }
 
 interface WebhookResponse {
-  response: string;
-  timestamp: number;
+  response?: string;
+  output?: string;
+  timestamp?: number;
 }
 
 const Index = () => {
@@ -67,7 +68,7 @@ const Index = () => {
     setIsLoading(true);
 
     try {
-      console.log("Sending message to webhook:", webhookUrl);
+      console.log("Sending message to n8n AI agent:", webhookUrl);
       console.log("Message payload:", { message: userMessage.content, sessionId });
 
       const response = await fetch(webhookUrl, {
@@ -85,12 +86,28 @@ const Index = () => {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      const data: WebhookResponse = await response.json();
-      console.log("Webhook response:", data);
+      const data = await response.json();
+      console.log("AI agent response:", data);
+
+      // Handle different response formats from n8n
+      let aiResponse = '';
+      
+      if (Array.isArray(data) && data.length > 0) {
+        // Handle array format: [{ output: "response" }]
+        aiResponse = data[0].output || data[0].response || 'No response received';
+      } else if (data.response) {
+        // Handle direct response format: { response: "response" }
+        aiResponse = data.response;
+      } else if (data.output) {
+        // Handle output format: { output: "response" }
+        aiResponse = data.output;
+      } else {
+        aiResponse = 'Invalid response format received from AI agent';
+      }
 
       const botMessage: Message = {
         id: `bot_${Date.now()}`,
-        content: data.response,
+        content: aiResponse,
         isUser: false,
         timestamp: data.timestamp || Date.now(),
       };
@@ -98,16 +115,16 @@ const Index = () => {
       setMessages(prev => [...prev, botMessage]);
       
       toast({
-        title: "Message sent",
-        description: "Response received from knowledge base",
+        title: "AI Response Received",
+        description: "Your knowledge assistant has responded",
       });
 
     } catch (error) {
-      console.error('Error sending message:', error);
+      console.error('Error communicating with AI agent:', error);
       
       const errorMessage: Message = {
         id: `error_${Date.now()}`,
-        content: "Sorry, I'm having trouble connecting to the knowledge base. Please check your webhook URL and try again.",
+        content: "Sorry, I'm having trouble connecting to the AI knowledge assistant. Please check your webhook URL and try again.",
         isUser: false,
         timestamp: Date.now(),
       };
@@ -116,7 +133,7 @@ const Index = () => {
       
       toast({
         title: "Connection Error",
-        description: "Failed to send message to webhook. Please check your configuration.",
+        description: "Failed to reach the AI knowledge assistant. Please check your configuration.",
         variant: "destructive",
       });
     } finally {
@@ -143,8 +160,8 @@ const Index = () => {
               <MessageCircle className="h-6 w-6 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-gray-900">Knowledge Base Chat</h1>
-              <p className="text-sm text-gray-500">Connected via n8n webhook</p>
+              <h1 className="text-xl font-bold text-gray-900">AI Knowledge Assistant</h1>
+              <p className="text-sm text-gray-500">Powered by n8n AI agent</p>
             </div>
           </div>
           
@@ -168,7 +185,7 @@ const Index = () => {
           <Card className="m-4 mb-0">
             <CardContent className="p-4 space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold">Webhook Configuration</h3>
+                <h3 className="font-semibold">n8n AI Agent Configuration</h3>
                 <Button variant="outline" size="sm" onClick={clearChat}>
                   Clear Chat
                 </Button>
@@ -178,11 +195,11 @@ const Index = () => {
                 <Input
                   value={webhookUrl}
                   onChange={(e) => setWebhookUrl(e.target.value)}
-                  placeholder="https://your-n8n-instance.com/webhook/knowledge-base-chat"
+                  placeholder="https://your-n8n-instance.com/webhook/ai-knowledge-assistant"
                   className="font-mono text-sm"
                 />
                 <p className="text-xs text-gray-500">
-                  Your webhook should accept POST requests with: {`{ message: string, sessionId: string }`}
+                  Your n8n AI agent webhook should accept: {`{ message: string, sessionId: string }`}
                 </p>
               </div>
             </CardContent>
@@ -198,10 +215,10 @@ const Index = () => {
                   <MessageCircle className="h-8 w-8 text-white" />
                 </div>
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                  Welcome to Knowledge Base Chat
+                  Welcome to AI Knowledge Assistant
                 </h3>
                 <p className="text-gray-500 mb-4">
-                  Start a conversation by typing a message below
+                  Ask your AI knowledge assistant anything
                 </p>
                 {!webhookUrl && (
                   <Button 
@@ -210,7 +227,7 @@ const Index = () => {
                     className="gap-2"
                   >
                     <Settings className="h-4 w-4" />
-                    Configure Webhook
+                    Configure n8n Webhook
                   </Button>
                 )}
               </div>
@@ -249,7 +266,7 @@ const Index = () => {
               <div className="flex justify-start">
                 <div className="bg-white border border-gray-200 rounded-2xl px-4 py-3 shadow-sm mr-4 flex items-center gap-2">
                   <Loader2 className="h-4 w-4 animate-spin text-gray-500" />
-                  <span className="text-sm text-gray-500">Thinking...</span>
+                  <span className="text-sm text-gray-500">AI is thinking...</span>
                 </div>
               </div>
             )}
@@ -265,7 +282,7 @@ const Index = () => {
               ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Type your message..."
+              placeholder="Ask your AI knowledge assistant..."
               disabled={isLoading}
               className="flex-1 rounded-full border-gray-300 focus:border-purple-500 focus:ring-purple-500"
               autoFocus
